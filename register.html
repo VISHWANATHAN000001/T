@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CIPA Registration</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Segoe UI, Roboto;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        h2 {
+            margin-bottom: 30px;
+            color: #0a2540;
+            font-size: 28px;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            margin: 0;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            font-size: 15px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            background-color: #f9f9ff;
+        }
+
+
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .login-link {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .login-link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h2>🏥 Patient Registration</h2>
+
+        <form id="regForm">
+            <div class="form-group">
+                <label>Patient Name *</label>
+                <input id="pname" type="text" placeholder="Enter full name" required>
+                <span class="error-msg">Name is required</span>
+            </div>
+
+            <div class="form-group">
+                <label>Age *</label>
+                <input id="age" type="number" placeholder="Enter age (1-35)" min="1" max="35" required>
+                <span class="error-msg">Valid age is required (1-35)</span>
+            </div>
+            
+            <div class="form-group">
+                <label>Email</label>
+                <input id="email" type="email" placeholder="Enter email address">
+                <span class="error-msg">Valid email is required</span>
+            </div>
+            
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input id="phone" type="tel" placeholder="Enter phone number">
+                <span class="error-msg">Valid phone is required</span>
+            </div>
+<div class="form-group">
+                <label>Caregiver Name *</label>
+                <input id="caregiver" type="text" placeholder="Enter caregiver name" required>
+                <span class="error-msg">Caregiver name is required</span>
+            </div>
+
+            <button type="button" onclick="register()">Create Patient ID</button>
+        </form>
+
+        <div class="login-link">
+            Already registered? <a href="login.html">Go to Login</a>
+        </div>
+    </div>
+
+    <script>
+        function generateID() {
+            return "CIPA-" + Math.floor(100000 + Math.random() * 900000);
+        }
+
+        function validateForm() {
+            let errors = [];
+            let pnameVal = document.getElementById("pname").value.trim();
+            let ageVal = document.getElementById("age").value;
+            let caregiverVal = document.getElementById("caregiver").value.trim();
+
+            if (!pnameVal) {
+                alert("Patient name is required");
+                return false;
+            }
+            
+            if (!ageVal || ageVal < 1 || ageVal > 35) {
+                alert("Age must be between 1 and 35");
+                return false;
+            }
+            
+            if (!caregiverVal) {
+                alert("Caregiver name is required");
+                return false;
+            }
+            
+            return true;
+        }
+
+        function register() {
+            if (!validateForm()) {
+                return;
+            }
+
+            let patient = {
+                name: document.getElementById("pname").value.trim(),
+                age: document.getElementById("age").value,
+                caregiver: document.getElementById("caregiver").value.trim(),
+                email: document.getElementById("email").value.trim(),
+                phone: document.getElementById("phone").value.trim(),
+                id: generateID(),
+                registeredAt: new Date().toLocaleString()
+            };
+
+            // Save to localStorage
+            localStorage.setItem("patient", JSON.stringify(patient));
+            localStorage.setItem("patientID", patient.id);
+
+            alert("✅ Patient ID Created Successfully!\n\nPatient ID: " + patient.id + "\n\nRedirecting to login...");
+
+            setTimeout(() => {
+                window.location = "login.html";
+            }, 1000);
+        }
+
+        //Allow Enter key to submit
+        document.getElementById("regForm").addEventListener("keypress", function (e) {
+            if (e.key === "Enter") {
+                register();
+            }
+        });
+    </script>
+</body>
+
+</html>

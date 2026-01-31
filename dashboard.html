@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CIPA Medical Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.6.1/socket.io.global.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f8f9fa;
+            color: #2c3e50;
+        }
+
+        /* TOP BAR */
+        .topbar {
+            background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+            color: white;
+            padding: 25px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .topbar-left h1 {
+            font-size: 28px;
+            margin: 0;
+            margin-bottom: 6px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+
+        .topbar-left .subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .patientBox {
+            font-size: 13px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-top: 10px;
+            line-height: 1.6;
+            border-left: 3px solid #00d4ff;
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status {
+            padding: 10px 18px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .status.normal {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+
+        .status.warning {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ff9800;
+        }
+
+        .status.critical {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+        }
+
+        .status::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            display: inline-block;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* LAYOUT */
+        .container {
+            padding: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* MODE BUTTONS */
+        .control-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #2d5a8c 0%, #1e3a5f 100%);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(45, 90, 140, 0.2);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(45, 90, 140, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.active {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+        }
+
+        /* METRIC CARDS */
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+            border-left: 4px solid #2d5a8c;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        }
+
+        .card.warning {
+            border-left-color: #ff9800;
+            background: #fff8f0;
+        }
+
+        .card.critical {
+            border-left-color: #dc2626;
+            background: #fff0f0;
+        }
+
+        .card-label {
+            font-size: 13px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1e3a5f;
+            margin: 10px 0;
+        }
+
+        .card.warning .value {
+            color: #ff9800;
+        }
+
+        .card.critical .value {
+            color: #dc2626;
+        }
+
+        .unit {
+            font-size: 13px;
+            color: #999;
+        }
+
+        /* CHART SECTION */
+        .chart-section {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            margin-bottom: 30px;
+        }
+
+        .chart-section h3 {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: #1e3a5f;
+            font-weight: 600;
+        }
+
+        #chart {
+            max-height: 400px;
+        }
+
+        /* INFO SECTION */
+        .info-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .info-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .info-card h4 {
+            font-size: 14px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .info-card p {
+            font-size: 15px;
+            color: #1e3a5f;
+            margin: 5px 0;
+        }
+
+        .info-label {
+            color: #999;
+            font-size: 12px;
+        }
+
+        /* ACTION BUTTONS */
+        .action-section {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #2d5a8c;
+            border: 2px solid #2d5a8c;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f5ff;
+        }
+
+        /* MODAL & ALERTS */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 10000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal.show {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 15px;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: #0a2540;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .alert-demo {
+            background: #fff0f0;
+            border-left: 4px solid #dc2626;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 6px;
+        }
+
+        .alert-demo.success {
+            background: #f0fff4;
+            border-left-color: #27ae60;
+        }
+
+        .alert-demo h4 {
+            margin: 0 0 10px 0;
+            color: #dc2626;
+        }
+
+        .alert-demo.success h4 {
+            color: #27ae60;
+        }
+
+        .alert-demo p {
+            margin: 5px 0;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .help-section {
+            background: #f9f9ff;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border-left: 3px solid #667eea;
+        }
+
+        .help-section h4 {
+            margin: 0 0 8px 0;
+            color: #667eea;
+            font-size: 14px;
+        }
+
+        .help-section p {
+            margin: 5px 0;
+            font-size: 13px;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .help-section ul {
+            margin: 8px 0;
+            padding-left: 20px;
+            font-size: 13px;
+            color: #555;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width:768px) {
+            .topbar {
+                flex-direction: column;
+                text-align: center;
+                gap: 15px;
+            }
+
+            .topbar-right {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .cards {
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            }
+
+            .control-section {
+                justify-content: center;
+            }
+
+            .container {
+                padding: 15px;
+            }
+
+            .card {
+                padding: 15px;
+            }
+
+            .value {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <div class="topbar-left">
+            <h1>🏥 CIPA Medical Dashboard</h1>
+            <p class="subtitle">Comprehensive Monitoring System</p>
+            <div class="patientBox" id="pinfo"></div>
+        </div>
+
+        <div class="topbar-right">
+            <div id="risk" class="status normal">System Normal</div>
+            <button id="helpBtn" onclick="openManual()" style="background:#3498db;border:none;padding:10px 16px;border-radius:6px;font-size:13px;margin-right:10px;">❓ Manual</button>
+            <button id="sampleBtn" onclick="showSampleAlert()" style="background:#f39c12;border:none;padding:10px 16px;border-radius:6px;font-size:13px;margin-right:10px;">📢 Sample Alert</button>
+            <button class="btn-logout" onclick="logout()"
+                style="background:#e74c3c;border:none;padding:10px 20px;border-radius:6px;font-size:13px;">Logout</button>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <div class="control-section">
+            <button id="connect" onclick="connectDevice()"
+                style="background:linear-gradient(135deg,#27ae60 0%,#229954 100%);box-shadow:0 2px 8px rgba(39,174,96,0.2);">
+                📡 Connect Device
+            </button>
+            <button id="diagnosis" onclick="setMode('DIA')" style="margin:0;">🔍 Diagnosis Mode</button>
+            <button id="monitoring" onclick="setMode('MON')" style="margin:0;">📊 Monitoring Mode</button>
+            <button id="testData" onclick="startTestData()" style="margin:0;background:linear-gradient(135deg,#9b59b6 0%,#7d3c98 100%);">🧪 Test Data</button>
+            <button onclick="showSampleAlert()" style="margin:0;background:linear-gradient(135deg,#f39c12 0%,#e67e22 100%);">📢 Sample Alert</button>
+            <button onclick="showManual()" style="margin:0;background:linear-gradient(135deg,#16a085 0%,#117a65 100%);">📖 Help</button>
+            <button onclick="clearData()" class="btn-secondary" style="margin:0;">🗑️ Clear Data</button>
+        </div>
+
+        <div class="cards">
+            <div class="card" id="tempCard">
+                <div class="card-label">Temperature</div>
+                <div id="temp" class="value">--</div>
+                <div class="unit">°C</div>
+            </div>
+
+            <div class="card" id="humCard">
+                <div class="card-label">Humidity</div>
+                <div id="hum" class="value">--</div>
+                <div class="unit">%</div>
+            </div>
+
+            <div class="card" id="gsrCard">
+                <div class="card-label">GSR (Galvanic Skin Response)</div>
+                <div id="gsr" class="value">--</div>
+                <div class="unit">Ω</div>
+            </div>
+
+            <div class="card" id="modeCard">
+                <div class="card-label">Current Mode</div>
+                <div id="mode" class="value">--</div>
+                <div class="unit">Status</div>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <h3>📈 Real-Time Monitoring Chart</h3>
+            <canvas id="chart"></canvas>
+        </div>
+
+        <div class="info-section">
+            <div class="info-card">
+                <h4>Patient Information</h4>
+                <p><span class="info-label">Name:</span> <span id="pname">--</span></p>
+                <p><span class="info-label">Age:</span> <span id="page">--</span></p>
+                <p><span class="info-label">Patient ID:</span> <span id="pid">--</span></p>
+            </div>
+
+            <div class="info-card">
+                <h4>Caregiver Information</h4>
+                <p><span class="info-label">Name:</span> <span id="cgname">--</span></p>
+                <p><span class="info-label">Phone:</span> <span id="cgphone">--</span></p>
+            </div>
+
+            <div class="info-card">
+                <h4>Medical Details</h4>
+                <p><span class="info-label">Condition:</span> <span id="pcond">--</span></p>
+                <p><span class="info-label">Registered:</span> <span id="preg">--</span></p>
+            </div>
+        </div>
+
+        <div class="action-section">
+            <button onclick="downloadCSV()" style="background:linear-gradient(135deg,#3498db 0%,#2980b9 100%);">⬇️
+                Download Report (CSV)</button>
+            <button onclick="printReport()" class="btn-secondary">🖨️ Print Report</button>
+            <button onclick="newPatient()" class="btn-secondary">➕ New Patient</button>
+        </div>
+
+    </div>
+
+    <script>
+
+        /* LOAD PATIENT */
+        let patient = JSON.parse(localStorage.getItem("patient")) || {};
+
+        if (!patient.id) {
+            alert("No patient found. Please register first.");
+            window.location = "register.html";
+        }
+
+        //Display patient info
+        document.getElementById("pname").innerText = patient.name || "--";
+        document.getElementById("page").innerText = patient.age || "--";
+        document.getElementById("pid").innerText = patient.id || "--";
+        document.getElementById("cgname").innerText = patient.caregiver || "--";
+        document.getElementById("cgphone").innerText = patient.phone || "--";
+        document.getElementById("pcond").innerText = patient.condition ? patient.condition.toUpperCase() : "Not Specified";
+        document.getElementById("preg").innerText = patient.registeredAt || "--";
+
+        document.getElementById("pinfo").innerHTML =
+            `<strong>Patient:</strong> ${patient.name} | <strong>ID:</strong> ${patient.id} | <strong>Caregiver:</strong> ${patient.caregiver}`;
+
+        /* CHART */
+        const ctx = document.getElementById("chart").getContext("2d");
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Temperature (°C)', data: [], borderColor: '#dc2626', backgroundColor: 'rgba(220,38,38,0.1)', borderWidth: 3, fill: true, tension: 0.4 },
+                    { label: 'Humidity (%)', data: [], borderColor: '#3498db', backgroundColor: 'rgba(52,152,219,0.1)', borderWidth: 3, fill: true, tension: 0.4 },
+                    { label: 'GSR (Ω)', data: [], borderColor: '#27ae60', backgroundColor: 'rgba(39,174,96,0.1)', borderWidth: 3, fill: true, tension: 0.4 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                animation: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.05)' }
+                    },
+                    x: {
+                        grid: { color: 'rgba(0,0,0,0.05)' }
+                    }
+                }
+            }
+        });
+
+        /* SERIAL & WEBSOCKET */
+        let port, reader, writer, logs = [];
+        let ws = null, reconnectAttempts = 0;
+        const MAX_RECONNECT_ATTEMPTS = 5, RECONNECT_DELAY = 3000;
+        const wsUrl = `ws://${location.hostname}:5000`;
+
+        function connectDevice() {
+            if (ws?.connected) {
+                showToast('Already connected', '#e74c3c');
+                return;
+            }
+            initWebSocket();
+        }
+
+        function initWebSocket() {
+            try {
+                if (ws?.connected) return;
+                console.log('Connecting to:', wsUrl);
+                
+                ws = io(wsUrl, { reconnection: true });
+                
+                ws.on('connect_error', (err) => {
+                    console.error('WS connect_error:', err);
+                    showToast('Connection error', '#e74c3c');
+                });
+                ws.on('connect_failed', (err) => {
+                    console.error('WS connect_failed:', err);
+                    showToast('Connection failed', '#e74c3c');
+                });
+                ws.on('connect', () => {
+                    console.log('✓ WebSocket Connected');
+                    reconnectAttempts = 0;
+                    showToast('✓ Sensor server connected', '#27ae60');
+                    if (patient?.id) ws.emit('set_patient', patient.id);
+                    ws.emit('get_status');
+                    document.getElementById("connect").textContent = "📡 Device Connected";
+                    document.getElementById("connect").style.background = "linear-gradient(135deg,#27ae60 0%,#1e8449 100%)";
+                    document.getElementById("connect").disabled = true;
+                });
+                ws.on('sensor_data', (d) => {
+                    console.log('Sensor data received:', d);
+                    updateMetrics(d.temperature, d.humidity, d.gsr);
+                });
+                ws.on('connection_status', (s) => {
+                    if (s.connected) showToast('✓ Arduino connected', '#27ae60');
+                });
+                ws.on('system_status', (s) => {
+                    if (s.arduino) {
+                        document.getElementById("connect").textContent = "📡 Device Connected";
+                        document.getElementById("connect").style.background = "linear-gradient(135deg,#27ae60 0%,#1e8449 100%)";
+                        document.getElementById("connect").disabled = true;
+                    }
+                });
+                ws.on('disconnect', () => {
+                    console.log('Disconnected from server');
+                    showToast('Disconnected', '#e74c3c');
+                    document.getElementById("connect").textContent = "📡 Connect Device";
+                    document.getElementById("connect").style.background = "linear-gradient(135deg,#27ae60 0%,#229954 100%)";
+                    document.getElementById("connect").disabled = false;
+                    if (++reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                        console.log(`Reconnecting in ${RECONNECT_DELAY}ms...`);
+                        setTimeout(initWebSocket, RECONNECT_DELAY);
+                    }
+                });
+            } catch (e) {
+                console.error('WebSocket initialization error:', e);
+                showToast('Failed to connect: ' + e.message, '#e74c3c');
+            }
+        }
+
+        // ALERT CONFIG
+        const ALERT_API = `${location.protocol}//${location.hostname}:5000/api/alert`;
+        const ALERT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown per patient
+
+        function showToast(msg, bg = '#333') {
+            const t = document.createElement('div');
+            t.textContent = msg;
+            t.style.cssText = `position:fixed;right:20px;bottom:20px;background:${bg};color:#fff;padding:12px 16px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.12);z-index:9999;font-weight:600;`;
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 4000);
+        }
+
+        async function sendRedZoneAlert(metrics) {
+            try {
+                if (!patient || !patient.id) {
+                    showToast('No patient registered — cannot send alert', '#e67e22');
+                    return;
+                }
+
+                const key = `lastAlert_${patient.id}`;
+                const last = parseInt(localStorage.getItem(key) || '0', 10);
+                const now = Date.now();
+                if (now - last < ALERT_COOLDOWN_MS) {
+                    showToast('Alert recently sent — waiting before next alert', '#f39c12');
+                    return;
+                }
+
+                const payload = {
+                    patient: {
+                        id: patient.id,
+                        name: patient.name,
+                        caregiver: patient.caregiver,
+                        email: patient.email,
+                        phone: patient.phone
+                    },
+                    metrics: {
+                        temp: metrics.temp,
+                        hum: metrics.hum,
+                        gsr: metrics.gsr
+                    },
+                    message: `Red zone detected for patient ${patient.name} (ID: ${patient.id})`
+                };
+
+                const resp = await fetch(ALERT_API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({}));
+                    showToast('Alert failed: ' + (err.message || resp.statusText), '#c0392b');
+                    return;
+                }
+
+                localStorage.setItem(key, String(now));
+                showToast('Alert sent to caregiver (email/SMS)', '#27ae60');
+            } catch (e) {
+                console.error('sendRedZoneAlert error', e);
+                showToast('Alert error: ' + e.message, '#c0392b');
+            }
+        }
+
+        document.getElementById("connect").onclick = async () => {
+            try {
+                port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 9600 });
+
+                const enc = new TextEncoderStream();
+                enc.readable.pipeTo(port.writable);
+                writer = enc.writable.getWriter();
+
+                const dec = new TextDecoderStream();
+                port.readable.pipeTo(dec.writable);
+                reader = dec.readable.getReader();
+
+                document.getElementById("connect").textContent = "📡 Device Connected";
+                document.getElementById("connect").style.background = "linear-gradient(135deg,#27ae60 0%,#1e8449 100%)";
+                document.getElementById("connect").disabled = true;
+                
+                alert("Device connected successfully!");
+                read();
+            } catch (e) {
+                alert("Error connecting device: " + e.message);
+            }
+        };
+
+        function setMode(m) {
+            document.getElementById("mode").innerText = m === "DIA" ? "Diagnosis" : "Monitoring";
+            if (m === "DIA") document.getElementById("diagnosis").classList.add("active");
+            else document.getElementById("diagnosis").classList.remove("active");
+            if (m === "MON") document.getElementById("monitoring").classList.add("active");
+            else document.getElementById("monitoring").classList.remove("active");
+            if (writer) writer.write(m + "\n");
+        }
+
+        /* READ DATA */
+        async function read() {
+            while (true) {
+                try {
+                    let { value } = await reader.read();
+                    if (!value) continue;
+
+                    let d = value.trim().split(",");
+                    if (d.length < 3) continue;
+
+                    let t = parseFloat(d[0]);
+                    let h = parseFloat(d[1]);
+                    let g = parseFloat(d[2]);
+
+                    if (!isNaN(t) && !isNaN(h) && !isNaN(g)) {
+                        updateMetrics(t, h, g);
+                    }
+                } catch (e) {
+                    console.log("Read error: " + e);
+                    break;
+                }
+            }
+        }
+
+        function updateMetrics(t, h, g) {
+            //Update display
+            document.getElementById("temp").innerText = t.toFixed(1);
+            document.getElementById("hum").innerText = h.toFixed(1);
+            document.getElementById("gsr").innerText = g.toFixed(0);
+
+            //Update card colors based on risk
+            let tempCard = document.getElementById("tempCard");
+            let gsrCard = document.getElementById("gsrCard");
+            let riskEl = document.getElementById("risk");
+
+            tempCard.classList.remove("warning", "critical");
+            gsrCard.classList.remove("warning", "critical");
+
+            if (t > 37.5 && g < 300) {
+                tempCard.classList.add("critical");
+                gsrCard.classList.add("critical");
+                riskEl.textContent = "⚠️ CIPA Risk Detected";
+                riskEl.className = "status critical";
+                // Send alert to backend (with internal cooldown)
+                sendRedZoneAlert({ temp: t.toFixed(1), hum: h.toFixed(1), gsr: Math.round(g) });
+            } else if (t > 37 && g < 350) {
+                tempCard.classList.add("warning");
+                gsrCard.classList.add("warning");
+                riskEl.textContent = "⚠️ Elevated Risk";
+                riskEl.className = "status warning";
+            } else {
+                riskEl.textContent = "✓ System Normal";
+                riskEl.className = "status normal";
+            }
+
+            //Update chart
+            let time = new Date().toLocaleTimeString();
+            chart.data.labels.push(time);
+            chart.data.datasets[0].data.push(t);
+            chart.data.datasets[1].data.push(h);
+            chart.data.datasets[2].data.push(g);
+
+            if (chart.data.labels.length > 20) {
+                chart.data.labels.shift();
+                chart.data.datasets.forEach(d => d.data.shift());
+            }
+
+            chart.update();
+
+            logs.push({ time, temp: t, humidity: h, gsr: g });
+        }
+
+        /* CSV DOWNLOAD */
+        function downloadCSV() {
+            let csv = "Time,Temperature (°C),Humidity (%),GSR (Ω)\n";
+            logs.forEach(r => csv += `${r.time},${r.temp.toFixed(1)},${r.humidity.toFixed(1)},${r.gsr.toFixed(0)}\n`);
+
+            let blob = new Blob([csv], { type: 'text/csv' });
+            let a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `${patient.id}_Report_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+
+            alert("Report downloaded successfully!");
+        }
+
+        function printReport() {
+            let content = `
+<h2>CIPA Medical Report</h2>
+<h3>Patient: ${patient.name}</h3>
+<p><strong>ID:</strong> ${patient.id}</p>
+<p><strong>Age:</strong> ${patient.age}</p>
+<p><strong>Caregiver:</strong> ${patient.caregiver}</p>
+<p><strong>Condition:</strong> ${patient.condition || "Not Specified"}</p>
+<h4>Monitoring Data:</h4>
+<table border="1" cellpadding="8">
+<tr><th>Time</th><th>Temp (°C)</th><th>Humidity (%)</th><th>GSR (Ω)</th></tr>
+`;
+            logs.forEach(r => content += `<tr><td>${r.time}</td><td>${r.temp.toFixed(1)}</td><td>${r.humidity.toFixed(1)}</td><td>${r.gsr.toFixed(0)}</td></tr>`);
+            content += "</table>";
+
+            let w = window.open("", "print");
+            w.document.write(content);
+            w.print();
+        }
+
+        function clearData() {
+            if (confirm("Clear all monitoring data?")) {
+                logs = [];
+                chart.data.labels = [];
+                chart.data.datasets.forEach(d => d.data = []);
+                chart.update();
+                alert("Data cleared!");
+            }
+        }
+
+        function logout() {
+            if (confirm("Logout and return to registration?")) {
+                window.location = "register.html";
+            }
+        }
+
+        function newPatient() {
+            if (confirm("Register a new patient?")) {
+       
+                localStorage.removeItem("patient");
+                window.location = "register.html";
+            }
+        }
+
+        /* TEST DATA GENERATOR */
+        let testInterval;
+        function startTestData() {
+            let btn = document.getElementById("testData");
+            if (testInterval) {
+                clearInterval(testInterval);
+                testInterval = null;
+                btn.textContent = "🧪 Test Data";
+                btn.style.background = "linear-gradient(135deg,#9b59b6 0%,#7d3c98 100%)";
+                alert("Test data stopped!");
+                return;
+            }
+
+            btn.textContent = "🛑 Stop Test Data";
+            btn.style.background = "linear-gradient(135deg,#e74c3c 0%,#c0392b 100%)";
+
+            testInterval = setInterval(() => {
+                let temp = 36.5 + (Math.random() - 0.5) * 2;  // 35.5 - 37.5
+                let humidity = 50 + (Math.random() - 0.5) * 20; // 40 - 60
+                let gsr = 300 + (Math.random() - 0.5) * 100;   // 250 - 350
+
+                updateMetrics(temp, humidity, gsr);
+            }, 1000);
+
+            alert("Test data started! Simulating Arduino sensor readings...");
+        }
+
+        // MODAL FUNCTIONS
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        function showSampleAlert() {
+            showToast('📢 Sample alert demonstration...', '#f39c12');
+            setTimeout(() => {
+                alert('SAMPLE ALERT DEMO\n\n' +
+                    '🚨 CIPA Red Zone Detected!\n\n' +
+                    'Patient: ' + patient.name + '\n' +
+                    'Patient ID: ' + patient.id + '\n' +
+                    'Caregiver: ' + patient.caregiver + '\n\n' +
+                    'Critical Readings:\n' +
+                    '• Temperature: 38.5°C (HIGH)\n' +
+                    '• Humidity: 45% (LOW)\n' +
+                    '• GSR: 260Ω (NO RESPONSE)\n\n' +
+                    'Status: ABNORMAL - Alert sent via Email & SMS to caregiver');
+            }, 500);
+        }
+
+        function showManual() {
+            const modal = document.getElementById('manualModal');
+            modal.classList.add('show');
+        }
+
+    </script>
+
+    <!-- MANUAL MODAL -->
+    <div id="manualModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📖 User Manual - CIPA Dashboard</h2>
+                <button class="modal-close" onclick="closeModal('manualModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <h3>Getting Started</h3>
+                <p>Welcome to the CIPA (Congenital Insensitivity to Pain with Anhidrosis) monitoring dashboard. This guide will help you understand how to use the system.</p>
+
+                <h3>Main Components</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li><strong>Patient Information:</strong> Shows registered patient details and caregiver contact info</li>
+                    <li><strong>Real-Time Metrics:</strong> Temperature, Humidity, and GSR (Galvanic Skin Response) readings</li>
+                    <li><strong>Status Indicator:</strong> Shows system status (Normal, Warning, or Critical)</li>
+                    <li><strong>Monitoring Chart:</strong> Visual graph of readings over time</li>
+                </ul>
+
+                <h3>Connection & Modes</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li><strong>📡 Connect Device:</strong> Connects Arduino sensor via USB. Required for real-time data.</li>
+                    <li><strong>🔍 Diagnosis Mode:</strong> Initial baseline measurement. Run FIRST before monitoring.</li>
+                    <li><strong>📊 Monitoring Mode:</strong> Continuous monitoring with alert system active.</li>
+                    <li><strong>🧪 Test Data:</strong> Simulates sensor data for testing (no Arduino needed).</li>
+                </ul>
+
+                <h3>Alert System</h3>
+                <p><strong>Red Zone Triggered When:</strong></p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Temperature > 37.5°C AND GSR < 300Ω</li>
+                    <li>Indicates potential CIPA episode or abnormality</li>
+                </ul>
+                <p><strong>Alert Actions:</strong></p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Email sent to caregiver</li>
+                    <li>SMS sent to caregiver phone</li>
+                    <li>Dashboard shows RED status</li>
+                    <li>5-minute cooldown between alerts (prevents spam)</li>
+                </ul>
+
+                <h3>Step-by-Step Usage</h3>
+                <ol style="margin: 10px 0; padding-left: 20px;">
+                    <li>Register patient on registration page</li>
+                    <li>On dashboard, connect Arduino device (📡 button)</li>
+                    <li>Run Diagnosis Mode (🔍) - takes ~15 seconds</li>
+                    <li>Start Monitoring Mode (📊) - continuous monitoring begins</li>
+                    <li>System auto-sends alerts when red zone detected</li>
+                    <li>Download CSV report for medical records</li>
+                </ol>
+
+                <h3>Understanding Readings</h3>
+                <table border="1" style="width:100%; margin:10px 0; border-collapse:collapse;">
+                    <tr style="background:#f0f0f0;">
+                        <th style="padding:8px;">Metric</th>
+                        <th style="padding:8px;">Normal Range</th>
+                        <th style="padding:8px;">Warning</th>
+                        <th style="padding:8px;">Critical</th>
+                    </tr>
+                    <tr>
+                        <td style="padding:8px;">Temperature</td>
+                        <td style="padding:8px;">36-37°C</td>
+                        <td style="padding:8px;">37-37.5°C</td>
+                        <td style="padding:8px;">>37.5°C</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:8px;">Humidity</td>
+                        <td style="padding:8px;">30-60%</td>
+                        <td style="padding:8px;">60-80%</td>
+                        <td style="padding:8px;">>80%</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:8px;">GSR</td>
+                        <td style="padding:8px;">300-500Ω</td>
+                        <td style="padding:8px;">200-300Ω</td>
+                        <td style="padding:8px;"><200Ω</td>
+                    </tr>
+                </table>
+
+                <h3>Troubleshooting</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li><strong>No data showing?</strong> Click "Connect Device" and select Arduino COM port</li>
+                    <li><strong>Alerts not sending?</strong> Check .env file has valid SMTP/Twilio credentials</li>
+                    <li><strong>Wrong readings?</strong> Run Diagnosis mode again to establish new baseline</li>
+                    <li><strong>Chart not updating?</strong> Refresh page or click "Clear Data" and reconnect</li>
+                </ul>
+
+                <h3>For Support</h3>
+                <p>• Check backend logs: <code>npm run dev</code></p>
+                <p>• Verify patient data saved: Open browser DevTools → Application → LocalStorage</p>
+                <p>• Test alert manually: Click "📢 Sample Alert" button</p>
+
+                <button onclick="closeModal('manualModal')" style="margin-top:20px; background:#2d5a8c; color:white; padding:10px 20px; border:none; border-radius:6px; cursor:pointer; font-weight:600;">Close Manual</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>
